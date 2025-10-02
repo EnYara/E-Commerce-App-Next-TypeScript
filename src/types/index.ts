@@ -1,0 +1,14 @@
+export interface Product {
+  id: number;
+  title: string;
+  price: number;
+  image: string;
+  description?: string;
+  category?: string;
+  quantity?: number;
+}
+
+
+export interface CartItem extends Product {
+  quantity: number;
+}
