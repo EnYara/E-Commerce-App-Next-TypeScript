@@ -12,6 +12,16 @@ const registerSchema = z.object({
   email: z.string().email("Invalid email"),
   password: z.string().min(6, "Password must be at least 6 characters"),
 });
+
+const forgotSchema = z.object({
+  email: z.string().email("Invalid email"),
+});
+const resetPasswordSchema = z.object({
+  newPassword: z.string().min(6, "Password must be at least 6 characters"),
+  email: z.string().email("Invalid email"),
+  token: z.string().min(1, "Token is required"),
+});
+
 type User = {
   id: string;
   name: string;
@@ -68,6 +78,60 @@ export async function registerAction(formData: FormData): Promise<AuthResponse> 
 
     const data = await res.json();
     return { success: true, user: data.user, token: data.token };
+  } catch (err) {
+    console.error(err);
+    return { error: "Something went wrong" };
+  }
+}
+export async function forgotAction(formData: FormData) {
+  const email = formData.get("email");
+
+  const parsed = forgotSchema.safeParse({ email });
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0].message };
+  }
+
+  try {
+    const res = await fetch("https://ecommerce.routemisr.com/api/v1/auth/forgotPasswords", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email }),
+    });
+
+    if (!res.ok) {
+      return { error: "Failed to send reset link" };
+    }
+
+    const data = await res.json();
+    return { success: true, data };
+  } catch (err) {
+    console.error(err);
+    return { error: "Something went wrong" };
+  }
+}
+export async function resetPasswordAction(formData: FormData) {
+  const newPassword = formData.get("newPassword");
+  const email = formData.get("email");
+  const token = formData.get("token");
+
+  const parsed = resetPasswordSchema.safeParse({ newPassword, email, token });
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0].message };
+  }
+
+  try {
+    const res = await fetch("https://ecommerce.routemisr.com/api/v1/auth/resetPassword", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ newPassword, email, token }),
+    });
+
+    if (!res.ok) {
+      return { error: "Failed to reset password" };
+    }
+
+    const data = await res.json();
+    return { success: true, data };
   } catch (err) {
     console.error(err);
     return { error: "Something went wrong" };
