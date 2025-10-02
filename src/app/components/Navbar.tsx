@@ -1,135 +1,51 @@
 "use client";
-
 import Link from "next/link";
-import { useState } from "react";
 import { useAuth } from "@/context/AuthContext";
-import { useShop } from "@/context/ShopContext";
-import { useWishlist } from "@/context/WishlistContext";
-import { ShoppingCart, Heart, Menu, X } from "lucide-react";
+import { useState, useEffect } from "react";
 
 export default function Navbar() {
-  const { cart } = useShop();
-  const { wishlist } = useWishlist();
   const { user, logout } = useAuth();
+  const [dark, setDark] = useState(false);
 
-  const wishlistCount = wishlist.length;
-  const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
-
-  const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => {
+    if (dark) document.documentElement.classList.add("dark");
+    else document.documentElement.classList.remove("dark");
+  }, [dark]);
 
   return (
-    <nav className="sticky top-0 z-50 bg-white text-gray-800 shadow">
-      <div className="container mx-auto px-6 py-4 flex justify-between items-center">
-        {/* Logo */}
-        <Link href="/" className="text-2xl font-bold text-blue-600">
-          MyShop
-        </Link>
+    <nav className="bg-gradient-to-r from-blue-500 to-indigo-600 text-white px-6 py-4 flex justify-between items-center sticky top-0 z-50">
+      <Link href="/" className="text-2xl font-bold">
+        MyShop
+      </Link>
 
-        {/* Desktop Menu */}
-        <div className="hidden md:flex gap-6 items-center">
-          <Link href="/" className="hover:text-blue-600">
-            Home
-          </Link>
-          <Link href="/products" className="hover:text-blue-600">
-            Products
-          </Link>
-          <Link href="/categories" className="hover:text-blue-600">
-            Categories
-          </Link>
-          <Link href="/brands" className="hover:text-blue-600">
-            Brands
-          </Link>
+      <div className="flex gap-6 items-center">
+        <Link href="/">Home</Link>
+        <Link href="/products">Products</Link>
 
-          <Link href="/cart" className="relative">
-            <ShoppingCart size={22} />
-            {cartCount > 0 && (
-              <span className="absolute -top-2 -right-2 bg-red-500 text-white text-xs font-bold px-1.5 py-0.5 rounded-full">
-                {cartCount}
-              </span>
-            )}
-          </Link>
+        <button
+          onClick={() => setDark(!dark)}
+          className="px-3 py-1 rounded bg-gray-200 text-black dark:bg-gray-700 dark:text-white"
+        >
+          {dark ? "🌙" : "☀️"}
+        </button>
 
-          <Link href="/wishlist" className="relative">
-            <Heart size={22} />
-            {wishlistCount > 0 && (
-              <span className="absolute -top-2 -right-2 bg-pink-500 text-white text-xs font-bold px-1.5 py-0.5 rounded-full">
-                {wishlistCount}
-              </span>
-            )}
-          </Link>
-
-          {user ? (
+        {user ? (
+          <>
+            <span className="text-sm">Hi, {user.name}</span>
             <button
               onClick={logout}
-              className="bg-red-500 hover:bg-red-600 px-3 py-1 rounded text-white"
+              className="bg-red-500 hover:bg-red-600 px-3 py-1 rounded"
             >
               Logout
             </button>
-          ) : (
-            <>
-              <Link href="/login" className="hover:text-blue-600">
-                Login
-              </Link>
-              <Link href="/register" className="hover:text-blue-600">
-                Register
-              </Link>
-            </>
-          )}
-        </div>
-
-        {/* Mobile Menu Button */}
-        <button
-          className="md:hidden"
-          onClick={() => setMenuOpen((prev) => !prev)}
-        >
-          {menuOpen ? <X size={28} /> : <Menu size={28} />}
-        </button>
+          </>
+        ) : (
+          <>
+            <Link href="/login">Login</Link>
+            <Link href="/register">Register</Link>
+          </>
+        )}
       </div>
-
-      {/* Mobile Menu */}
-      {menuOpen && (
-        <div className="md:hidden bg-gray-50 px-6 py-4 space-y-4 border-t">
-          <Link href="/" onClick={() => setMenuOpen(false)}>
-            Home
-          </Link>
-          <Link href="/products" onClick={() => setMenuOpen(false)}>
-            Products
-          </Link>
-          <Link href="/categories" onClick={() => setMenuOpen(false)}>
-            Categories
-          </Link>
-          <Link href="/brands" onClick={() => setMenuOpen(false)}>
-            Brands
-          </Link>
-          <Link href="/cart" onClick={() => setMenuOpen(false)}>
-            Cart ({cartCount})
-          </Link>
-          <Link href="/wishlist" onClick={() => setMenuOpen(false)}>
-            Wishlist ({wishlistCount})
-          </Link>
-
-          {user ? (
-            <button
-              onClick={() => {
-                logout();
-                setMenuOpen(false);
-              }}
-              className="w-full bg-red-500 hover:bg-red-600 px-3 py-2 rounded text-white"
-            >
-              Logout
-            </button>
-          ) : (
-            <>
-              <Link href="/login" onClick={() => setMenuOpen(false)}>
-                Login
-              </Link>
-              <Link href="/register" onClick={() => setMenuOpen(false)}>
-                Register
-              </Link>
-            </>
-          )}
-        </div>
-      )}
     </nav>
   );
 }

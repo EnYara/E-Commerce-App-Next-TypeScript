@@ -3,152 +3,73 @@
 import { z } from "zod";
 
 const loginSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(6),
+  email: z.string().email("Invalid email"),
+  password: z.string().min(6, "Password must be at least 6 characters"),
 });
 
 const registerSchema = z.object({
-  name: z.string().min(3),
-  email: z.string().email(),
-  password: z.string().min(6),
-  rePassword: z.string().min(6),
-  phone: z.string().min(8),
-}).refine(data => data.password === data.rePassword, {
-  message: "Passwords do not match",
-  path: ["rePassword"]
+  name: z.string().min(3, "Name must be at least 3 characters"),
+  email: z.string().email("Invalid email"),
+  password: z.string().min(6, "Password must be at least 6 characters"),
 });
+type User = {
+  id: string;
+  name: string;
+  email: string;
+};
+export type AuthResponse =
+  | { success: true; user: User; token: string }
+  | { error: string };
 
-const forgotSchema = z.object({
-  email: z.string().email()
-});
+export async function loginAction(formData: FormData): Promise<AuthResponse> {
+  const email = formData.get("email");
+  const password = formData.get("password");
 
-const verifySchema = z.object({
-  email: z.string().email(),
-  code: z.string().min(3)
-});
-
-const resetSchema = z.object({
-  email: z.string().email(),
-  code: z.string().min(3),
-  newPassword: z.string().min(6)
-});
-
-const API_ROOT = "https://ecommerce.routemisr.com/api/v1";
-
-export async function loginAction(formData: FormData) {
-  const email = String(formData.get("email") ?? "");
-  const password = String(formData.get("password") ?? "");
   const parsed = loginSchema.safeParse({ email, password });
-  if (!parsed.success) return { error: parsed.error.issues.map(i => i.message).join(", ") };
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0].message };
+  }
 
   try {
-    const res = await fetch(`${API_ROOT}/auth/signin`, {
+    const res = await fetch("https://ecommerce.routemisr.com/api/v1/auth/signin", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, password }),
     });
+
     if (!res.ok) return { error: "Invalid credentials" };
+
     const data = await res.json();
-    return { success: true, data };
+    return { success: true, user: data.user, token: data.token };
   } catch (err) {
     console.error(err);
-    return { error: "Server error" };
+    return { error: "Something went wrong" };
   }
 }
 
-export async function registerAction(formData: FormData) {
-  const name = String(formData.get("name") ?? "");
-  const email = String(formData.get("email") ?? "");
-  const password = String(formData.get("password") ?? "");
-  const rePassword = String(formData.get("rePassword") ?? "");
-  const phone = String(formData.get("phone") ?? "");
-  const parsed = registerSchema.safeParse({ name, email, password, rePassword, phone });
-  if (!parsed.success) return { error: parsed.error.issues.map(i => i.message).join(", ") };
+export async function registerAction(formData: FormData): Promise<AuthResponse> {
+  const name = formData.get("name");
+  const email = formData.get("email");
+  const password = formData.get("password");
+
+  const parsed = registerSchema.safeParse({ name, email, password });
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0].message };
+  }
 
   try {
-    const res = await fetch(`${API_ROOT}/auth/signup`, {
+    const res = await fetch("https://ecommerce.routemisr.com/api/v1/auth/signup", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, email, password, rePassword, phone }),
+      body: JSON.stringify({ name, email, password }),
     });
-    if (!res.ok) {
-      const errText = await res.text().catch(()=> "Registration failed");
-      return { error: errText };
-    }
+
+    if (!res.ok) return { error: "Registration failed" };
+
     const data = await res.json();
-    return { success: true, data };
+    return { success: true, user: data.user, token: data.token };
   } catch (err) {
     console.error(err);
-    return { error: "Server error" };
-  }
-}
-
-export async function forgotAction(formData: FormData) {
-  const email = String(formData.get("email") ?? "");
-  const parsed = forgotSchema.safeParse({ email });
-  if (!parsed.success) return { error: parsed.error.issues.map(i=>i.message).join(", ") };
-
-  try {
-    // API should send code to email and return success
-    const res = await fetch(`${API_ROOT}/auth/forgotPasswords`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email }),
-    });
-    if (!res.ok) {
-      const txt = await res.text().catch(()=> "Failed to send code");
-      return { error: txt };
-    }
-    return { success: true };
-  } catch (err) {
-    console.error(err);
-    return { error: "Server error" };
-  }
-}
-
-export async function verifyCodeAction(formData: FormData) {
-  const email = String(formData.get("email") ?? "");
-  const code = String(formData.get("code") ?? "");
-  const parsed = verifySchema.safeParse({ email, code });
-  if (!parsed.success) return { error: parsed.error.issues.map(i=>i.message).join(", ") };
-
-  try {
-    const res = await fetch(`${API_ROOT}/auth/verifyResetCode`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, code }),
-    });
-    if (!res.ok) {
-      const txt = await res.text().catch(()=> "Invalid code");
-      return { error: txt };
-    }
-    return { success: true };
-  } catch (err) {
-    console.error(err);
-    return { error: "Server error" };
-  }
-}
-
-export async function resetPasswordAction(formData: FormData) {
-  const email = String(formData.get("email") ?? "");
-  const code = String(formData.get("code") ?? "");
-  const newPassword = String(formData.get("newPassword") ?? "");
-  const parsed = resetSchema.safeParse({ email, code, newPassword });
-  if (!parsed.success) return { error: parsed.error.issues.map(i=>i.message).join(", ") };
-
-  try {
-    const res = await fetch(`${API_ROOT}/auth/resetPassword`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, code, newPassword }),
-    });
-    if (!res.ok) {
-      const txt = await res.text().catch(()=> "Password reset failed");
-      return { error: txt };
-    }
-    return { success: true };
-  } catch (err) {
-    console.error(err);
-    return { error: "Server error" };
+    return { error: "Something went wrong" };
   }
 }

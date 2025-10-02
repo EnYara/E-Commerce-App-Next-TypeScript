@@ -3,79 +3,81 @@
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { signIn } from "next-auth/react";
-import { useState } from "react";
+import { useState, useTransition } from "react";
+import { loginAction } from "../actions/auth";
 import { useRouter } from "next/navigation";
+import { useAuth } from "@/context/AuthContext";
 
 const loginSchema = z.object({
-  email: z.string().email("Invalid email address"),
+  email: z.string().email("Please enter a valid email"),
   password: z.string().min(6, "Password must be at least 6 characters"),
 });
 
-type LoginForm = z.infer<typeof loginSchema>;
+type LoginSchema = z.infer<typeof loginSchema>;
 
 export default function LoginPage() {
-  const router = useRouter();
-  const [error, setError] = useState("");
   const {
     register,
     handleSubmit,
-    formState: { errors, isSubmitting },
-  } = useForm<LoginForm>({
-    resolver: zodResolver(loginSchema),
-  });
+    formState: { errors },
+  } = useForm<LoginSchema>({ resolver: zodResolver(loginSchema) });
 
-  const onSubmit = async (data: LoginForm) => {
-    setError("");
-    const res = await signIn("credentials", {
-      redirect: false,
-      email: data.email,
-      password: data.password,
+  const [message, setMessage] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+  const router = useRouter();
+  const { login } = useAuth();
+
+  const onSubmit = () => {
+    startTransition(async () => {
+      const res = await loginAction(new FormData(document.querySelector("form")!));
+
+      if ("error" in res) {
+        setMessage(res.error);
+      } else if (res.success && res.user && res.token) {
+        setMessage("Login successful 🎉");
+        login({ user: res.user, token: res.token });
+        router.push("/");
+      }
     });
-
-    if (res?.error) {
-      setError("Invalid email or password");
-    } else {
-      router.push("/"); // redirect after login
-    }
   };
 
   return (
-    <div className="max-w-md mx-auto p-8">
-      <h1 className="text-2xl font-bold mb-6">Login</h1>
+    <div className="max-w-md mx-auto mt-20 p-6 bg-white shadow rounded-lg">
+      <h1 className="text-2xl font-bold mb-6 text-center">Login</h1>
+
+      {message && <p className="mb-4 text-center text-red-500">{message}</p>}
+
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         <div>
+          <label className="block mb-1 font-medium">Email</label>
           <input
             type="email"
-            placeholder="Email"
             {...register("email")}
-            className="w-full border p-2 rounded"
+            className="w-full px-3 py-2 border rounded-lg"
           />
           {errors.email && (
-            <p className="text-red-500 text-sm">{errors.email.message}</p>
+            <p className="text-sm text-red-500">{errors.email.message}</p>
           )}
         </div>
 
         <div>
+          <label className="block mb-1 font-medium">Password</label>
           <input
             type="password"
-            placeholder="Password"
             {...register("password")}
-            className="w-full border p-2 rounded"
+            className="w-full px-3 py-2 border rounded-lg"
           />
           {errors.password && (
-            <p className="text-red-500 text-sm">{errors.password.message}</p>
+            <p className="text-sm text-red-500">{errors.password.message}</p>
           )}
         </div>
-
-        {error && <p className="text-red-500 text-sm">{error}</p>}
 
         <button
           type="submit"
-          disabled={isSubmitting}
-          className="w-full bg-blue-600 text-white py-2 rounded hover:bg-blue-700"
+          disabled={isPending}
+          className="w-full bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 transition"
         >
-          {isSubmitting ? "Logging in..." : "Login"}
+          {isPending ? "Logging in..." : "Login"}
         </button>
       </form>
     </div>
